@@ -169,15 +169,23 @@
             </div>
           </div>
 
-          <!-- Niche Search -->
+          <!-- Order Modes + Niches Explorer -->
+          <div class="grid grid-cols-4 gap-1.5" id="fyp-orders">
+            <button type="button" data-order="trending" class="fyp-order py-1.5 rounded-xl text-[10px] font-semibold bg-[#ff5e7e]/25 border border-[#ff5e7e] text-white">Тренды</button>
+            <button type="button" data-order="top" class="fyp-order py-1.5 rounded-xl text-[10px] font-semibold bg-white/5 border border-white/10 text-white/75">Топ</button>
+            <button type="button" data-order="new" class="fyp-order py-1.5 rounded-xl text-[10px] font-semibold bg-white/5 border border-white/10 text-white/75">Новое</button>
+            <button type="button" id="load-niches-btn" class="py-1.5 rounded-xl text-[10px] font-semibold bg-white/5 border border-white/10 text-[#c4a7e7]">Ниши ▾</button>
+          </div>
+
+          <!-- Niche Search (@author or niche) -->
           <div class="flex gap-1.5">
-            <input id="redgifs-query-input" type="text" placeholder="Поиск по нишам (напр. sensual, pov, amateur)..." class="flex-1 bg-black/30 border border-white/10 rounded-xl px-3 py-1.5 text-[11px] text-white placeholder-white/40 focus:outline-none focus:border-[#ff5e7e]" />
+            <input id="redgifs-query-input" type="text" placeholder="Ниша, тег или @автор..." class="flex-1 bg-black/30 border border-white/10 rounded-xl px-3 py-1.5 text-[11px] text-white placeholder-white/40 focus:outline-none focus:border-[#ff5e7e]" />
             <button id="redgifs-search-btn" type="button" class="px-3 py-1.5 rounded-xl bg-[#ff5e7e] text-white text-[11px] font-bold hover:opacity-95 shrink-0">Найти</button>
           </div>
 
-          <!-- Quick Niche Pills -->
+          <!-- Quick Niche Pills (populated dynamically when Ниши tapped) -->
           <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" id="fyp-tags">
-            <button type="button" data-tag="" class="fyp-tag px-2.5 py-1 rounded-full text-[10px] font-semibold bg-[#ff5e7e]/25 border border-[#ff5e7e] text-white shrink-0">Тренды</button>
+            <button type="button" data-tag="" class="fyp-tag px-2.5 py-1 rounded-full text-[10px] font-semibold bg-[#ff5e7e]/25 border border-[#ff5e7e] text-white shrink-0">Все</button>
             <button type="button" data-tag="sensual" class="fyp-tag px-2.5 py-1 rounded-full text-[10px] font-semibold bg-white/5 border border-white/10 text-white/75 shrink-0">Sensual</button>
             <button type="button" data-tag="passionate" class="fyp-tag px-2.5 py-1 rounded-full text-[10px] font-semibold bg-white/5 border border-white/10 text-white/75 shrink-0">Passionate</button>
             <button type="button" data-tag="pov" class="fyp-tag px-2.5 py-1 rounded-full text-[10px] font-semibold bg-white/5 border border-white/10 text-white/75 shrink-0">POV</button>
@@ -1804,116 +1812,211 @@
     }
     document.getElementById('visual-reactive-btn').addEventListener('click', startReactiveCanvas);
 
-    async function loadFypFeed(nicheQuery = '') {
+    let fypOrder = 'trending';
+    let fypPage = 1;
+    let fypQuery = '';
+    let fypHasMore = true;
+    let fypLoading = false;
+
+    function bindFeedSlideEvents(feedEl) {
+      feedEl.querySelectorAll('.tiktok-video').forEach(v => {
+        if (v.dataset.bound) return;
+        v.dataset.bound = '1';
+        v.addEventListener('click', () => {
+          if (v.paused) v.play().catch(() => {});
+          else v.pause();
+        });
+      });
+
+      feedEl.querySelectorAll('.tt-mute').forEach(btn => {
+        if (btn.dataset.bound) return;
+        btn.dataset.bound = '1';
+        btn.addEventListener('click', () => {
+          feedMuted = !feedMuted;
+          feedEl.querySelectorAll('.tiktok-video').forEach(v => { v.muted = feedMuted; });
+          feedEl.querySelectorAll('.tt-mute').forEach(b => { b.textContent = feedMuted ? '🔇' : '🔊'; });
+        });
+      });
+
+      feedEl.querySelectorAll('.tt-next').forEach(btn => {
+        if (btn.dataset.bound) return;
+        btn.dataset.bound = '1';
+        btn.addEventListener('click', () => {
+          const nextIdx = Number(btn.dataset.idx) + 1;
+          const slides = feedEl.querySelectorAll('.tiktok-slide');
+          if (slides[nextIdx]) {
+            slides[nextIdx].scrollIntoView({ behavior: 'smooth' });
+          } else if (slides[0]) {
+            slides[0].scrollIntoView({ behavior: 'smooth' });
+          }
+        });
+      });
+
+      feedEl.querySelectorAll('.tt-author').forEach(btn => {
+        if (btn.dataset.bound) return;
+        btn.dataset.bound = '1';
+        btn.addEventListener('click', () => {
+          const author = '@' + btn.dataset.author;
+          document.getElementById('redgifs-query-input').value = author;
+          loadFypFeed(author, false);
+        });
+      });
+
+      feedEl.querySelectorAll('.tt-tag').forEach(btn => {
+        if (btn.dataset.bound) return;
+        btn.dataset.bound = '1';
+        btn.addEventListener('click', () => {
+          const tag = btn.dataset.tag;
+          document.getElementById('redgifs-query-input').value = tag;
+          loadFypFeed(tag, false);
+        });
+      });
+
+      if (feedObserver) feedObserver.disconnect();
+      const slides = Array.from(feedEl.querySelectorAll('.tiktok-slide'));
+      feedObserver = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+          const vid = entry.target.querySelector('.tiktok-video');
+          if (!vid) return;
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
+            vid.play().catch(() => {});
+            const idx = slides.indexOf(entry.target);
+            if (idx >= slides.length - 2 && fypHasMore && !fypLoading) {
+              loadFypFeed(fypQuery, true);
+            }
+          } else {
+            vid.pause();
+          }
+        });
+      }, { root: feedEl, threshold: [0.6] });
+
+      slides.forEach(slide => feedObserver.observe(slide));
+    }
+
+    async function loadFypFeed(nicheQuery = '', append = false) {
+      if (fypLoading) return;
+      fypLoading = true;
       const statusEl = document.getElementById('redgifs-status');
       const feedEl = document.getElementById('tiktok-feed');
-      document.getElementById('visual-stage').classList.add('hidden');
-      hideAllVisualPlayers();
 
-      statusEl.classList.remove('hidden');
-      statusEl.textContent = nicheQuery ? `Поиск по нише «${nicheQuery}»...` : 'Загрузка ленты «Для тебя»...';
-      feedEl.classList.add('hidden');
+      if (!append) {
+        fypQuery = nicheQuery;
+        fypPage = 1;
+        fypHasMore = true;
+        document.getElementById('visual-stage').classList.add('hidden');
+        hideAllVisualPlayers();
+        statusEl.classList.remove('hidden');
+        statusEl.textContent = nicheQuery ? `Загрузка «${nicheQuery}»...` : 'Загрузка ленты RedGIFs...';
+        feedEl.classList.add('hidden');
+        feedEl.innerHTML = '';
+      } else {
+        fypPage++;
+      }
 
       try {
-        const localRes = await fetch(`/api/redgifs/search?q=${encodeURIComponent(nicheQuery || 'trending')}`).catch(() => null);
+        const localRes = await fetch(`/api/redgifs/search?q=${encodeURIComponent(fypQuery)}&order=${fypOrder}&page=${fypPage}`).catch(() => null);
         if (!localRes) throw new Error('No backend');
         if (!localRes.ok) {
-          statusEl.textContent = `Ошибка сервера (${localRes.status}). Попробуйте ещё раз.`;
+          if (!append) statusEl.textContent = `Ошибка сервера (${localRes.status}). Попробуйте ещё раз.`;
+          fypLoading = false;
           return;
         }
         const localData = await localRes.json();
         const gifs = localData.gifs || [];
-        if (gifs.length === 0) {
-          statusEl.textContent = 'По этой нише ничего не найдено. Попробуйте другой запрос.';
+        fypHasMore = Boolean(localData.hasMore);
+
+        if (gifs.length === 0 && !append) {
+          statusEl.textContent = 'Ничего не найдено. Попробуйте другую нишу или тег.';
+          fypLoading = false;
           return;
         }
 
         statusEl.classList.add('hidden');
         feedEl.classList.remove('hidden');
-        feedEl.innerHTML = gifs.map((g, idx) => `
-          <div class="tiktok-slide snap-start h-[390px] w-full relative bg-black flex items-center justify-center overflow-hidden">
-            <video class="tiktok-video w-full h-full object-cover" src="${g.mp4}" poster="${g.thumb}" loop playsinline ${feedMuted ? 'muted' : ''} preload="metadata"></video>
-            <div class="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/80 to-transparent pointer-events-none"></div>
-            <div class="absolute bottom-3 left-3 text-[11px] text-white/85 font-semibold pointer-events-none">
-              ${nicheQuery ? '#' + nicheQuery : 'Для тебя'} • ${idx + 1}/${gifs.length}
+        const startIdx = feedEl.querySelectorAll('.tiktok-slide').length;
+        const html = gifs.map((g, i) => {
+          const idx = startIdx + i;
+          const tagsHtml = (g.tags || []).slice(0, 2).map(t => `<button type="button" data-tag="${t}" class="tt-tag px-1.5 py-0.5 rounded bg-white/15 text-[9px] text-white/90">#${t}</button>`).join(' ');
+          const authorBtn = g.userName ? `<button type="button" data-author="${g.userName}" class="tt-author text-xs font-bold text-white hover:underline">@${g.userName}</button>` : '';
+          return `
+            <div class="tiktok-slide snap-start h-[390px] w-full relative bg-black flex items-center justify-center overflow-hidden">
+              <video class="tiktok-video w-full h-full object-cover" src="${g.mp4}" poster="${g.thumb}" loop playsinline ${feedMuted ? 'muted' : ''} preload="metadata"></video>
+              <div class="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/85 to-transparent pointer-events-none"></div>
+              <div class="absolute bottom-3 left-3 right-14 space-y-1">
+                ${authorBtn}
+                <div class="flex flex-wrap gap-1">${tagsHtml}</div>
+              </div>
+              <div class="absolute right-2.5 bottom-4 flex flex-col gap-2">
+                <button type="button" class="tt-mute w-9 h-9 rounded-full bg-black/55 backdrop-blur border border-white/15 text-white text-xs flex items-center justify-center">${feedMuted ? '🔇' : '🔊'}</button>
+                <button type="button" data-idx="${idx}" class="tt-next w-9 h-9 rounded-full bg-[#ff5e7e]/85 backdrop-blur border border-white/20 text-white text-xs font-bold flex items-center justify-center">↓</button>
+              </div>
             </div>
-            <div class="absolute right-2.5 bottom-4 flex flex-col gap-2">
-              <button type="button" class="tt-mute w-9 h-9 rounded-full bg-black/55 backdrop-blur border border-white/15 text-white text-xs flex items-center justify-center">${feedMuted ? '🔇' : '🔊'}</button>
-              <button type="button" data-idx="${idx}" class="tt-next w-9 h-9 rounded-full bg-[#ff5e7e]/85 backdrop-blur border border-white/20 text-white text-xs font-bold flex items-center justify-center">↓</button>
-            </div>
-          </div>
-        `).join('');
+          `;
+        }).join('');
 
-        // Tap video to toggle play/pause
-        feedEl.querySelectorAll('.tiktok-video').forEach(v => {
-          v.addEventListener('click', () => {
-            if (v.paused) v.play().catch(() => {});
-            else v.pause();
-          });
-        });
-
-        // Mute/unmute all feed videos
-        feedEl.querySelectorAll('.tt-mute').forEach(btn => {
-          btn.addEventListener('click', () => {
-            feedMuted = !feedMuted;
-            feedEl.querySelectorAll('.tiktok-video').forEach(v => { v.muted = feedMuted; });
-            feedEl.querySelectorAll('.tt-mute').forEach(b => { b.textContent = feedMuted ? '🔇' : '🔊'; });
-          });
-        });
-
-        // Next button scrolls to next slide
-        feedEl.querySelectorAll('.tt-next').forEach(btn => {
-          btn.addEventListener('click', () => {
-            const nextIdx = Number(btn.dataset.idx) + 1;
-            const slides = feedEl.querySelectorAll('.tiktok-slide');
-            if (slides[nextIdx]) {
-              slides[nextIdx].scrollIntoView({ behavior: 'smooth' });
-            } else if (slides[0]) {
-              slides[0].scrollIntoView({ behavior: 'smooth' });
-            }
-          });
-        });
-
-        // Auto-play visible slide, pause others (TikTok behavior)
-        if (feedObserver) feedObserver.disconnect();
-        feedObserver = new IntersectionObserver((entries) => {
-          entries.forEach(entry => {
-            const vid = entry.target.querySelector('.tiktok-video');
-            if (!vid) return;
-            if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
-              vid.play().catch(() => {});
-            } else {
-              vid.pause();
-            }
-          });
-        }, { root: feedEl, threshold: [0.6] });
-
-        feedEl.querySelectorAll('.tiktok-slide').forEach(slide => feedObserver.observe(slide));
-        feedEl.scrollTop = 0;
+        feedEl.insertAdjacentHTML('beforeend', html);
+        bindFeedSlideEvents(feedEl);
+        if (!append) feedEl.scrollTop = 0;
       } catch (err) {
-        statusEl.textContent = 'Лента «Для тебя» работает на вашем сайте (Render). Здесь можно выбрать «Файл» или «Волны».';
+        if (!append) statusEl.textContent = 'Лента RedGIFs работает на вашем сайте (Render). Здесь можно выбрать «Файл» или «Волны».';
+      } finally {
+        fypLoading = false;
       }
     }
 
     document.getElementById('redgifs-search-btn').addEventListener('click', () => {
-      loadFypFeed(document.getElementById('redgifs-query-input').value.trim());
+      loadFypFeed(document.getElementById('redgifs-query-input').value.trim(), false);
     });
 
-    document.querySelectorAll('.fyp-tag').forEach(btn => {
+    document.querySelectorAll('.fyp-order').forEach(btn => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('.fyp-tag').forEach(b => {
+        fypOrder = btn.dataset.order;
+        document.querySelectorAll('.fyp-order').forEach(b => {
           const active = b === btn;
           b.className = active
-            ? 'fyp-tag px-2.5 py-1 rounded-full text-[10px] font-semibold bg-[#ff5e7e]/25 border border-[#ff5e7e] text-white shrink-0'
-            : 'fyp-tag px-2.5 py-1 rounded-full text-[10px] font-semibold bg-white/5 border border-white/10 text-white/75 shrink-0';
+            ? 'fyp-order py-1.5 rounded-xl text-[10px] font-semibold bg-[#ff5e7e]/25 border border-[#ff5e7e] text-white'
+            : 'fyp-order py-1.5 rounded-xl text-[10px] font-semibold bg-white/5 border border-white/10 text-white/75';
         });
-        const tag = btn.dataset.tag;
-        document.getElementById('redgifs-query-input').value = tag;
-        loadFypFeed(tag);
+        loadFypFeed(fypQuery, false);
       });
     });
 
-    loadFypFeed('');
+    function bindFypTagButtons() {
+      document.querySelectorAll('.fyp-tag').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.fyp-tag').forEach(b => {
+            const active = b === btn;
+            b.className = active
+              ? 'fyp-tag px-2.5 py-1 rounded-full text-[10px] font-semibold bg-[#ff5e7e]/25 border border-[#ff5e7e] text-white shrink-0'
+              : 'fyp-tag px-2.5 py-1 rounded-full text-[10px] font-semibold bg-white/5 border border-white/10 text-white/75 shrink-0';
+          });
+          const tag = btn.dataset.tag;
+          document.getElementById('redgifs-query-input').value = tag;
+          loadFypFeed(tag, false);
+        });
+      });
+    }
+    bindFypTagButtons();
+
+    document.getElementById('load-niches-btn').addEventListener('click', async () => {
+      try {
+        const res = await fetch('/api/redgifs/niches');
+        if (!res.ok) throw new Error('Failed');
+        const data = await res.json();
+        const niches = data.niches || [];
+        if (niches.length > 0) {
+          const container = document.getElementById('fyp-tags');
+          container.innerHTML = `<button type="button" data-tag="" class="fyp-tag px-2.5 py-1 rounded-full text-[10px] font-semibold bg-white/5 border border-white/10 text-white/75 shrink-0">Все</button>` +
+            niches.map(n => `<button type="button" data-tag="${n.id}" class="fyp-tag px-2.5 py-1 rounded-full text-[10px] font-semibold bg-white/5 border border-white/10 text-white/75 shrink-0">${n.name}</button>`).join('');
+          bindFypTagButtons();
+          showToast('Загружены ниши RedGIFs');
+        }
+      } catch (e) {
+        showToast('Ниши доступны на вашем сайте (Render)');
+      }
+    });
+
+    loadFypFeed('', false);
 
     lucide.createIcons();
   </script>

@@ -38,37 +38,62 @@ async function rgFetch(url) {
 
 app.use(express.static(__dirname));
 
-// Search by Niche first, then fallback to tag search
+// List popular RedGIFs niches
+app.get('/api/redgifs/niches', async (req, res) => {
+  try {
+    const r = await rgFetch('https://api.redgifs.com/v2/niches?order=subscribers&count=16');
+    if (!r.ok) throw new Error(`Niches HTTP ${r.status}`);
+    const data = await r.json();
+    const niches = (data.niches || []).map(n => ({
+      id: n.id,
+      name: n.name || n.id
+    }));
+    res.json({ niches });
+  } catch (err) {
+    res.status(502).json({ error: 'Niches unavailable', details: err.message });
+  }
+});
+
+// Full RedGIFs feed: trending/top/new, niches, tags, @creator, or watch ID
 app.get('/api/redgifs/search', async (req, res) => {
   const q = String(req.query.q || '').trim();
+  const order = ['trending', 'top', 'new'].includes(req.query.order) ? req.query.order : 'trending';
   const page = Math.max(1, Number(req.query.page || 1));
+
   try {
     let rawGifs = [];
 
-    if (!q || q.toLowerCase() === 'trending') {
-      const r = await rgFetch(`https://api.redgifs.com/v2/gifs/search?order=trending&count=12&page=${page}`);
+    if (q.startsWith('@')) {
+      const username = q.slice(1).trim();
+      const r = await rgFetch(`https://api.redgifs.com/v2/users/${encodeURIComponent(username)}/search?order=${order}&count=12&page=${page}`);
+      if (r.ok) {
+        const data = await r.json();
+        rawGifs = data.gifs || [];
+      }
+    } else if (!q || q.toLowerCase() === 'trending') {
+      const r = await rgFetch(`https://api.redgifs.com/v2/gifs/search?order=${order}&count=12&page=${page}`);
       if (r.ok) {
         const data = await r.json();
         rawGifs = data.gifs || [];
       }
     } else {
-      // 1. Try finding matching niche
+      // Try niche first
       const nicheRes = await rgFetch(`https://api.redgifs.com/v2/niches/search?query=${encodeURIComponent(q)}&count=3`);
       if (nicheRes.ok) {
         const nicheData = await nicheRes.json();
         const niches = nicheData.niches || [];
         if (niches.length > 0) {
           const slug = niches[0].id;
-          const gifsRes = await rgFetch(`https://api.redgifs.com/v2/niches/${encodeURIComponent(slug)}/gifs?order=trending&count=12&page=${page}`);
+          const gifsRes = await rgFetch(`https://api.redgifs.com/v2/niches/${encodeURIComponent(slug)}/gifs?order=${order}&count=12&page=${page}`);
           if (gifsRes.ok) {
             const gData = await gifsRes.json();
             rawGifs = gData.gifs || [];
           }
         }
       }
-      // 2. Fallback to tag search if niche returned empty
+      // Fallback to tag search
       if (rawGifs.length === 0) {
-        const tagRes = await rgFetch(`https://api.redgifs.com/v2/gifs/search?tags=${encodeURIComponent(q)}&order=trending&count=12&page=${page}`);
+        const tagRes = await rgFetch(`https://api.redgifs.com/v2/gifs/search?tags=${encodeURIComponent(q)}&order=${order}&count=12&page=${page}`);
         if (tagRes.ok) {
           const tData = await tagRes.json();
           rawGifs = tData.gifs || [];
@@ -82,13 +107,15 @@ app.get('/api/redgifs/search', async (req, res) => {
         const rawMp4 = (g.urls && (g.urls.sd || g.urls.hd)) || '';
         return {
           id: g.id,
+          userName: g.userName || '',
+          tags: Array.isArray(g.tags) ? g.tags.slice(0, 3) : [],
           thumb: rawThumb ? `/api/redgifs/thumb?url=${encodeURIComponent(rawThumb)}` : '',
           mp4: rawMp4 ? `/api/redgifs/video?url=${encodeURIComponent(rawMp4)}` : ''
         };
       })
       .filter(g => g.mp4);
 
-    res.json({ gifs });
+    res.json({ gifs, hasMore: gifs.length >= 6 });
   } catch (err) {
     res.status(502).json({ error: 'RedGIFs API unavailable', details: err.message });
   }
@@ -113,7 +140,6 @@ app.get('/api/redgifs/thumb', async (req, res) => {
   }
 });
 
-// Stream MP4 with HTTP Range support for iOS Safari <video>
 app.get('/api/redgifs/video', async (req, res) => {
   const url = String(req.query.url || '');
   if (!/^https:\/\/[a-z0-9.-]*redgifs\.com\//i.test(url)) {
