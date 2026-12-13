@@ -153,20 +153,55 @@
           </div>
         </div>
 
-        <!-- Video / Visual Stage (hidden until enabled) -->
-        <div id="visual-stage" class="hidden bg-black/60 border border-white/15 rounded-2xl overflow-hidden relative">
-          <video id="visual-video" class="hidden w-full max-h-56 object-cover" loop playsinline muted></video>
-          <img id="visual-gif" class="hidden w-full max-h-56 object-cover" alt="Visual" />
+        <!-- Video / Visual Stage (active player) -->
+        <div id="visual-stage" class="hidden bg-black/70 border border-white/15 rounded-2xl overflow-hidden relative">
+          <video id="visual-video" class="hidden w-full max-h-56 object-cover" loop playsinline muted referrerpolicy="no-referrer"></video>
+          <img id="visual-gif" class="hidden w-full max-h-56 object-cover" alt="Visual" referrerpolicy="no-referrer" />
           <iframe id="visual-iframe" class="hidden w-full h-56 border-0" allowfullscreen allow="autoplay; encrypted-media"></iframe>
           <canvas id="visual-canvas" class="hidden w-full h-44 block"></canvas>
           <div class="absolute top-2 right-2 flex items-center gap-1.5">
+            <button id="visual-next-btn" type="button" class="px-2 py-1 rounded-lg bg-[#ff5e7e]/85 backdrop-blur text-[10px] font-bold text-white border border-white/15">Дальше →</button>
             <button id="visual-mute-btn" type="button" class="px-2 py-1 rounded-lg bg-black/65 backdrop-blur text-[10px] font-semibold text-white/90 border border-white/15">Звук: Выкл</button>
             <button id="visual-close-btn" type="button" class="px-2 py-1 rounded-lg bg-black/65 backdrop-blur text-[10px] font-semibold text-white/90 border border-white/15">✕</button>
           </div>
           <div id="visual-caption" class="px-3 py-1.5 bg-black/70 text-[10px] text-white/70 flex items-center justify-between">
             <span id="visual-source-label">Визуал активен</span>
-            <button id="visual-change-btn" type="button" class="text-[#ff5e7e] font-semibold">Сменить →</button>
+            <button id="visual-change-btn" type="button" class="text-[#ff5e7e] font-semibold">Лента ↓</button>
           </div>
+        </div>
+
+        <!-- Main Page "Для тебя" (For You) Feed + Search -->
+        <div id="fyp-hub" class="bg-white/[0.04] border border-white/10 rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-1.5">
+              <i data-lucide="flame" class="w-4 h-4 text-[#ff5e7e]"></i>
+              <h3 class="text-xs font-bold text-white">Для тебя</h3>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <label class="cursor-pointer px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] font-semibold text-white/80">
+                <span>Файл</span>
+                <input id="visual-file-input" type="file" accept="video/*,image/gif" class="hidden" />
+              </label>
+              <button id="visual-reactive-btn" type="button" class="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] font-semibold text-white/80">Волны</button>
+            </div>
+          </div>
+
+          <!-- Category Pills -->
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" id="fyp-tags">
+            <button type="button" data-tag="" class="fyp-tag px-2.5 py-1 rounded-full text-[10px] font-semibold bg-[#ff5e7e]/25 border border-[#ff5e7e] text-white shrink-0">Тренды</button>
+            <button type="button" data-tag="sensual" class="fyp-tag px-2.5 py-1 rounded-full text-[10px] font-semibold bg-white/5 border border-white/10 text-white/75 shrink-0">Sensual</button>
+            <button type="button" data-tag="passionate" class="fyp-tag px-2.5 py-1 rounded-full text-[10px] font-semibold bg-white/5 border border-white/10 text-white/75 shrink-0">Passionate</button>
+            <button type="button" data-tag="pov" class="fyp-tag px-2.5 py-1 rounded-full text-[10px] font-semibold bg-white/5 border border-white/10 text-white/75 shrink-0">POV</button>
+          </div>
+
+          <!-- Search + Direct URL -->
+          <div class="flex gap-1.5">
+            <input id="redgifs-query-input" type="text" placeholder="Поиск видео или ссылка..." class="flex-1 bg-black/30 border border-white/10 rounded-xl px-3 py-1.5 text-[11px] text-white placeholder-white/40 focus:outline-none focus:border-[#ff5e7e]" />
+            <button id="redgifs-search-btn" type="button" class="px-3 py-1.5 rounded-xl bg-[#ff5e7e] text-white text-[11px] font-bold hover:opacity-95 shrink-0">Найти</button>
+          </div>
+
+          <div id="redgifs-results" class="hidden grid grid-cols-3 gap-1.5"></div>
+          <p id="redgifs-status" class="hidden text-[10px] text-amber-300/85 leading-snug"></p>
         </div>
 
         <!-- Haptic Visualizer Orb -->
@@ -287,46 +322,6 @@
             <button type="button" data-metronome="click" class="metronome-btn py-2 px-1.5 rounded-xl text-[11px] font-semibold border bg-white/5 border-white/10 text-white/75">Клик</button>
             <button type="button" data-metronome="wood" class="metronome-btn py-2 px-1.5 rounded-xl text-[11px] font-semibold border bg-white/5 border-white/10 text-white/75">Дерево</button>
             <button type="button" data-metronome="chime" class="metronome-btn py-2 px-1.5 rounded-xl text-[11px] font-semibold border bg-white/5 border-white/10 text-white/75">Звон</button>
-          </div>
-        </div>
-
-        <!-- Video & Visuals Integration (Web App / PWA) -->
-        <div class="bg-white/[0.04] border border-white/10 rounded-2xl p-4 space-y-3">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2">
-              <i data-lucide="film" class="w-4 h-4 text-[#ff5e7e]"></i>
-              <h3 class="text-xs font-bold text-white">Видео и визуал</h3>
-            </div>
-            <span class="text-[10px] text-white/50">RedGIFs • URL • Файл</span>
-          </div>
-
-          <!-- Upload Local Video/GIF + Reactive Canvas -->
-          <div class="grid grid-cols-2 gap-2">
-            <label class="cursor-pointer py-2 px-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-semibold text-white text-center flex items-center justify-center gap-1.5 transition">
-              <i data-lucide="upload" class="w-3.5 h-3.5 text-[#c4a7e7]"></i>
-              <span>Свой файл</span>
-              <input id="visual-file-input" type="file" accept="video/*,image/gif" class="hidden" />
-            </label>
-            <button id="visual-reactive-btn" type="button" class="py-2 px-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-semibold text-white flex items-center justify-center gap-1.5 transition">
-              <i data-lucide="waves" class="w-3.5 h-3.5 text-[#ff5e7e]"></i>
-              <span>Ритм-волны</span>
-            </button>
-          </div>
-
-          <!-- Direct URL / Embed (RedGIFs / PMVHaven / PimpBunny / MP4) -->
-          <div class="flex gap-1.5">
-            <input id="visual-url-input" type="url" placeholder="Ссылка RedGIFs, PMVHaven, PimpBunny или .mp4..." class="flex-1 bg-black/30 border border-white/10 rounded-xl px-3 py-2 text-[11px] text-white placeholder-white/40 focus:outline-none focus:border-[#ff5e7e]" />
-            <button id="visual-url-load-btn" type="button" class="px-3 py-2 rounded-xl bg-[#ff5e7e] text-white text-[11px] font-bold hover:opacity-95 shrink-0">Ок</button>
-          </div>
-
-          <!-- RedGIFs Search -->
-          <div class="space-y-2 pt-1 border-t border-white/10">
-            <div class="flex gap-1.5">
-              <input id="redgifs-query-input" type="text" placeholder="Поиск RedGIFs (напр. amateur, sensual)..." class="flex-1 bg-black/30 border border-white/10 rounded-xl px-3 py-2 text-[11px] text-white placeholder-white/40 focus:outline-none focus:border-[#c4a7e7]" />
-              <button id="redgifs-search-btn" type="button" class="px-3 py-2 rounded-xl bg-[#c4a7e7]/20 border border-[#c4a7e7]/40 text-[#e9d5ff] text-[11px] font-bold hover:bg-[#c4a7e7]/30 shrink-0">Найти</button>
-            </div>
-            <div id="redgifs-results" class="hidden grid grid-cols-3 gap-1.5"></div>
-            <p id="redgifs-status" class="hidden text-[10px] text-amber-300/85 leading-snug"></p>
           </div>
         </div>
 
@@ -1751,7 +1746,9 @@
       visualMode = 'none';
     });
 
-    document.getElementById('visual-change-btn').addEventListener('click', () => switchTab('modes'));
+    document.getElementById('visual-change-btn').addEventListener('click', () => {
+      document.getElementById('fyp-hub').scrollIntoView({ behavior: 'smooth' });
+    });
 
     document.getElementById('visual-mute-btn').addEventListener('click', (e) => {
       const vv = document.getElementById('visual-video');
@@ -1782,10 +1779,43 @@
       switchTab('session');
     });
 
-    // Direct URL / RedGIFs / PMVHaven / PimpBunny Embed
+    let fypFeed = [];
+    let fypIndex = 0;
+
+    function playFypItem(idx) {
+      if (!fypFeed.length) return;
+      fypIndex = (idx + fypFeed.length) % fypFeed.length;
+      const item = fypFeed[fypIndex];
+      hideAllVisualPlayers();
+      const vv = document.getElementById('visual-video');
+      const vi = document.getElementById('visual-iframe');
+      if (item.mp4) {
+        vv.src = item.mp4;
+        vv.loop = true;
+        vv.classList.remove('hidden');
+        vv.onerror = () => {
+          vv.classList.add('hidden');
+          vi.src = `https://www.redgifs.com/ifr/${item.id}`;
+          vi.classList.remove('hidden');
+        };
+        vv.play().catch(() => {});
+      } else {
+        vi.src = `https://www.redgifs.com/ifr/${item.id}`;
+        vi.classList.remove('hidden');
+      }
+      visualMode = 'redgifs';
+      showVisualStage(`Для тебя (${fypIndex + 1}/${fypFeed.length})`);
+    }
+
+    document.getElementById('visual-next-btn').addEventListener('click', () => {
+      if (fypFeed.length > 0) {
+        playFypItem(fypIndex + 1);
+      }
+    });
+
     function parseVideoUrl(raw) {
       const url = raw.trim();
-      if (!url) return null;
+      if (!url || !/^https?:\/\//i.test(url)) return null;
       const rgMatch = url.match(/redgifs\.com\/(?:watch|ifr)\/([a-zA-Z0-9_-]+)/i);
       if (rgMatch) {
         return { type: 'iframe', src: `https://www.redgifs.com/ifr/${rgMatch[1]}`, label: 'RedGIFs' };
@@ -1798,35 +1828,6 @@
       }
       return { type: 'iframe', src: url, label: 'Веб-плеер' };
     }
-
-    document.getElementById('visual-url-load-btn').addEventListener('click', () => {
-      const raw = document.getElementById('visual-url-input').value;
-      const parsed = parseVideoUrl(raw);
-      if (!parsed) {
-        showToast('Вставьте ссылку на видео');
-        return;
-      }
-      hideAllVisualPlayers();
-      if (parsed.type === 'video') {
-        const vv = document.getElementById('visual-video');
-        vv.src = parsed.src;
-        vv.loop = true;
-        vv.classList.remove('hidden');
-        vv.play().catch(() => {});
-      } else if (parsed.type === 'gif') {
-        const vg = document.getElementById('visual-gif');
-        vg.src = parsed.src;
-        vg.classList.remove('hidden');
-      } else {
-        const vi = document.getElementById('visual-iframe');
-        vi.src = parsed.src;
-        vi.classList.remove('hidden');
-      }
-      visualMode = 'url';
-      showVisualStage(parsed.label);
-      showToast(`${parsed.label} открыт`);
-      switchTab('session');
-    });
 
     // Reactive BPM Waves Canvas
     function startReactiveCanvas() {
@@ -1868,71 +1869,102 @@
 
     document.getElementById('visual-reactive-btn').addEventListener('click', startReactiveCanvas);
 
-    // RedGIFs API Search (with CORS/network fallback)
-    document.getElementById('redgifs-search-btn').addEventListener('click', async () => {
-      const q = document.getElementById('redgifs-query-input').value.trim() || 'sensual';
+    // For You (FYP) Feed & Search
+    async function loadFypFeed(queryText = '') {
       const statusEl = document.getElementById('redgifs-status');
       const resEl = document.getElementById('redgifs-results');
+      const parsed = parseVideoUrl(queryText);
+      if (parsed) {
+        hideAllVisualPlayers();
+        if (parsed.type === 'video') {
+          const vv = document.getElementById('visual-video');
+          vv.src = parsed.src;
+          vv.loop = true;
+          vv.classList.remove('hidden');
+          vv.play().catch(() => {});
+        } else if (parsed.type === 'gif') {
+          const vg = document.getElementById('visual-gif');
+          vg.src = parsed.src;
+          vg.classList.remove('hidden');
+        } else {
+          const vi = document.getElementById('visual-iframe');
+          vi.src = parsed.src;
+          vi.classList.remove('hidden');
+        }
+        visualMode = 'url';
+        showVisualStage(parsed.label);
+        return;
+      }
+
       statusEl.classList.remove('hidden');
-      statusEl.textContent = 'Поиск в RedGIFs...';
+      statusEl.textContent = 'Загрузка ленты «Для тебя»...';
       resEl.classList.add('hidden');
       try {
         let gifs = [];
-        const localRes = await fetch(`/api/redgifs/search?q=${encodeURIComponent(q)}`).catch(() => null);
+        const localRes = await fetch(`/api/redgifs/search?q=${encodeURIComponent(queryText)}`).catch(() => null);
         if (localRes && localRes.ok) {
           const localData = await localRes.json();
-          gifs = (localData.gifs || []).map(g => ({ id: g.id, urls: { thumbnail: g.thumb, sd: g.mp4 } }));
+          gifs = (localData.gifs || []).map(g => ({ id: g.id, thumb: g.thumb, mp4: g.mp4 }));
         } else {
           const authRes = await fetch('https://api.redgifs.com/v2/auth/temporary');
           if (!authRes.ok) throw new Error('Auth error');
           const authData = await authRes.json();
           const token = authData.token;
-          const searchRes = await fetch(`https://api.redgifs.com/v2/gifs/search?search_text=${encodeURIComponent(q)}&count=6`, {
+          const qParam = queryText || 'sensual';
+          const searchRes = await fetch(`https://api.redgifs.com/v2/gifs/search?search_text=${encodeURIComponent(qParam)}&count=6`, {
             headers: { Authorization: `Bearer ${token}` }
           });
           if (!searchRes.ok) throw new Error('Search error');
           const data = await searchRes.json();
-          gifs = data.gifs || [];
+          gifs = (data.gifs || []).map(g => ({
+            id: g.id,
+            thumb: (g.urls && (g.urls.thumbnail || g.urls.poster)) || '',
+            mp4: (g.urls && (g.urls.sd || g.urls.hd)) || ''
+          }));
         }
         if (gifs.length === 0) {
           statusEl.textContent = 'Ничего не найдено. Попробуйте другой запрос.';
           return;
         }
+        fypFeed = gifs;
         statusEl.classList.add('hidden');
         resEl.classList.remove('hidden');
-        resEl.innerHTML = gifs.slice(0, 6).map(g => {
-          const thumb = (g.urls && (g.urls.thumbnail || g.urls.poster)) || '';
-          const mp4 = (g.urls && (g.urls.sd || g.urls.hd)) || '';
-          return `
-            <button type="button" data-mp4="${mp4}" data-id="${g.id}" class="rg-pick rounded-xl overflow-hidden border border-white/15 bg-black/40 aspect-square relative group">
-              <img src="${thumb}" alt="RedGIFs" class="w-full h-full object-cover" />
-            </button>
-          `;
-        }).join('');
+        resEl.innerHTML = gifs.slice(0, 6).map((g, idx) => `
+          <button type="button" data-idx="${idx}" class="rg-pick rounded-xl overflow-hidden border border-white/15 bg-black/40 aspect-square relative group">
+            <img src="${g.thumb}" alt="Для тебя" referrerpolicy="no-referrer" class="w-full h-full object-cover" />
+            <span class="absolute bottom-1 right-1 w-5 h-5 rounded-full bg-black/65 flex items-center justify-center text-[9px] text-white">▶</span>
+          </button>
+        `).join('');
         resEl.querySelectorAll('.rg-pick').forEach(btn => {
           btn.addEventListener('click', () => {
-            hideAllVisualPlayers();
-            const mp4 = btn.dataset.mp4;
-            if (mp4) {
-              const vv = document.getElementById('visual-video');
-              vv.src = mp4;
-              vv.loop = true;
-              vv.classList.remove('hidden');
-              vv.play().catch(() => {});
-            } else {
-              const vi = document.getElementById('visual-iframe');
-              vi.src = `https://www.redgifs.com/ifr/${btn.dataset.id}`;
-              vi.classList.remove('hidden');
-            }
-            visualMode = 'redgifs';
-            showVisualStage('RedGIFs');
-            switchTab('session');
+            playFypItem(Number(btn.dataset.idx));
           });
         });
       } catch (err) {
-        statusEl.textContent = 'API RedGIFs недоступен из этого окна (CORS/сеть). Вставьте прямую ссылку выше или загрузите свой файл.';
+        statusEl.textContent = 'Лента доступна на вашем сайте (Render). Здесь можно выбрать «Файл» или «Волны».';
       }
+    }
+
+    document.getElementById('redgifs-search-btn').addEventListener('click', () => {
+      loadFypFeed(document.getElementById('redgifs-query-input').value.trim());
     });
+
+    document.querySelectorAll('.fyp-tag').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.fyp-tag').forEach(b => {
+          const active = b === btn;
+          b.className = active
+            ? 'fyp-tag px-2.5 py-1 rounded-full text-[10px] font-semibold bg-[#ff5e7e]/25 border border-[#ff5e7e] text-white shrink-0'
+            : 'fyp-tag px-2.5 py-1 rounded-full text-[10px] font-semibold bg-white/5 border border-white/10 text-white/75 shrink-0';
+        });
+        const tag = btn.dataset.tag;
+        document.getElementById('redgifs-query-input').value = tag;
+        loadFypFeed(tag);
+      });
+    });
+
+    // Auto-load FYP on startup
+    loadFypFeed('');
 
     lucide.createIcons();
   </script>
