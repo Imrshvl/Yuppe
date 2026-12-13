@@ -256,6 +256,13 @@
             </div>
             <input id="bpm-slider" type="range" min="35" max="160" value="72" />
           </div>
+          <div>
+            <div class="flex justify-between text-xs mb-2">
+              <span class="text-white/75 font-medium">Громкость метронома</span>
+              <span id="metro-vol-val" class="font-bold text-[#ff5e7e]">100%</span>
+            </div>
+            <input id="metro-vol-slider" type="range" min="10" max="150" value="100" />
+          </div>
         </div>
 
         <!-- Action Row with -20% Tempo Drop (#6) -->
@@ -710,6 +717,7 @@
       activePresetName: 'Свободный ритм',
       soundscape: 'none',
       metronomeSound: 'soft',
+      metronomeVolume: 100,
       muted: false,
       faceIdEnabled: true,
       hapticsEnabled: true,
@@ -876,46 +884,49 @@
       const now = audioCtx.currentTime;
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
-      const volScale = forcePreview ? 0.8 : (state.intensity / 100);
+      const intensityScale = forcePreview ? 0.9 : (0.45 + 0.55 * (state.intensity / 100));
+      const volScale = intensityScale * (state.metronomeVolume / 100);
 
       if (state.metronomeSound === 'click') {
         osc.type = 'triangle';
-        osc.frequency.setValueAtTime(1100, now);
-        osc.frequency.exponentialRampToValueAtTime(320, now + 0.045);
-        gain.gain.setValueAtTime(0.07 * volScale, now);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+        osc.frequency.setValueAtTime(1250, now);
+        osc.frequency.exponentialRampToValueAtTime(360, now + 0.055);
+        gain.gain.setValueAtTime(0.45 * volScale, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
         osc.connect(gain);
         gain.connect(audioCtx.destination);
         osc.start(now);
-        osc.stop(now + 0.055);
+        osc.stop(now + 0.065);
       } else if (state.metronomeSound === 'wood') {
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(520, now);
-        osc.frequency.exponentialRampToValueAtTime(280, now + 0.07);
-        gain.gain.setValueAtTime(0.08 * volScale, now);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+        osc.frequency.setValueAtTime(620, now);
+        osc.frequency.exponentialRampToValueAtTime(310, now + 0.08);
+        gain.gain.setValueAtTime(0.5 * volScale, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
         osc.connect(gain);
         gain.connect(audioCtx.destination);
         osc.start(now);
-        osc.stop(now + 0.085);
+        osc.stop(now + 0.095);
       } else if (state.metronomeSound === 'chime') {
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(880, now);
-        gain.gain.setValueAtTime(0.045 * volScale, now);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+        osc.frequency.setValueAtTime(920, now);
+        gain.gain.setValueAtTime(0.32 * volScale, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
         osc.connect(gain);
         gain.connect(audioCtx.destination);
         osc.start(now);
-        osc.stop(now + 0.23);
+        osc.stop(now + 0.25);
       } else {
-        osc.type = 'sine';
-        osc.frequency.value = 65 + (state.intensity * 0.4);
-        gain.gain.setValueAtTime(0.04 * volScale, now);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+        // Punchy soft bass + subtle attack harmonic so it's audible on iPhone speakers
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(150 + (state.intensity * 0.5), now);
+        osc.frequency.exponentialRampToValueAtTime(65, now + 0.11);
+        gain.gain.setValueAtTime(0.42 * volScale, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
         osc.connect(gain);
         gain.connect(audioCtx.destination);
         osc.start(now);
-        osc.stop(now + 0.13);
+        osc.stop(now + 0.14);
       }
     }
 
@@ -1073,6 +1084,11 @@
     document.getElementById('bpm-slider').addEventListener('input', (e) => {
       state.bpm = Number(e.target.value);
       document.getElementById('bpm-val').textContent = `${state.bpm} BPM`;
+    });
+
+    document.getElementById('metro-vol-slider').addEventListener('input', (e) => {
+      state.metronomeVolume = Number(e.target.value);
+      document.getElementById('metro-vol-val').textContent = `${state.metronomeVolume}%`;
     });
 
     document.getElementById('edge-btn').addEventListener('click', () => {
@@ -1833,7 +1849,7 @@
         btn.dataset.bound = '1';
         btn.addEventListener('click', () => {
           feedMuted = !feedMuted;
-          feedEl.querySelectorAll('.tiktok-video').forEach(v => { v.muted = feedMuted; });
+          feedEl.querySelectorAll('.tiktok-video').forEach(v => { v.muted = feedMuted; v.volume = 0.35; });
           feedEl.querySelectorAll('.tt-mute').forEach(b => { b.textContent = feedMuted ? '🔇' : '🔊'; });
         });
       });
