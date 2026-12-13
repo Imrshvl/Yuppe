@@ -15,11 +15,11 @@ async function getRedgifsToken() {
   if (!res.ok) throw new Error('Failed to obtain RedGIFs token');
   const data = await res.json();
   cachedToken = data.token;
-  tokenExpiresAt = Date.now() + 1000 * 60 * 30; // 30 min cache
+  tokenExpiresAt = Date.now() + 1000 * 60 * 30;
   return cachedToken;
 }
 
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(__dirname));
 
 app.get('/api/redgifs/search', async (req, res) => {
   const q = String(req.query.q || 'sensual').trim();
@@ -43,7 +43,7 @@ app.get('/api/redgifs/search', async (req, res) => {
 });
 
 app.get('*', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+  res.sendFile(path.join(__dirname, 'index.html'));
 });
 
 app.listen(PORT, () => {
