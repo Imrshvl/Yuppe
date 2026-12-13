@@ -7,32 +7,43 @@ const PORT = process.env.PORT || 3000;
 let cachedToken = null;
 let tokenExpiresAt = 0;
 
-async function getRedgifsToken() {
-  if (cachedToken && Date.now() < tokenExpiresAt) {
+async function getRedgifsToken(forceRefresh = false) {
+  if (!forceRefresh && cachedToken && Date.now() < tokenExpiresAt) {
     return cachedToken;
   }
-  const res = await fetch('https://api.redgifs.com/v2/auth/temporary');
-  if (!res.ok) throw new Error('Failed to obtain RedGIFs token');
+  const res = await fetch('https://api.redgifs.com/v2/auth/temporary', {
+    headers: { 'User-Agent': 'Mozilla/5.0' }
+  });
+  if (!res.ok) throw new Error(`Token HTTP ${res.status}`);
   const data = await res.json();
   cachedToken = data.token;
-  tokenExpiresAt = Date.now() + 1000 * 60 * 30;
+  tokenExpiresAt = Date.now() + 1000 * 60 * 25;
   return cachedToken;
 }
 
 app.use(express.static(__dirname));
 
 app.get('/api/redgifs/search', async (req, res) => {
-  const q = String(req.query.q || '').trim();
-  const order = q ? 'best' : 'trending';
+  const q = String(req.query.q || 'trending').trim() || 'trending';
   try {
-    const token = await getRedgifsToken();
-    const apiUrl = q
-      ? `https://api.redgifs.com/v2/gifs/search?search_text=${encodeURIComponent(q)}&order=${order}&count=12`
-      : `https://api.redgifs.com/v2/feeds/home?order=trending&count=12`;
-    const r = await fetch(apiUrl, {
-      headers: { Authorization: `Bearer ${token}` }
+    let token = await getRedgifsToken();
+    const apiUrl = `https://api.redgifs.com/v2/gifs/search?search_text=${encodeURIComponent(q)}&count=9`;
+    let r = await fetch(apiUrl, {
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'User-Agent': 'Mozilla/5.0'
+      }
     });
-    if (!r.ok) throw new Error(`RedGIFs API status ${r.status}`);
+    if (r.status === 401) {
+      token = await getRedgifsToken(true);
+      r = await fetch(apiUrl, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'User-Agent': 'Mozilla/5.0'
+        }
+      });
+    }
+    if (!r.ok) throw new Error(`RedGIFs HTTP ${r.status}`);
     const data = await r.json();
     const gifs = (data.gifs || []).map(g => {
       const rawThumb = (g.urls && (g.urls.thumbnail || g.urls.poster)) || '';

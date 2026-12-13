@@ -1901,16 +1901,19 @@
       resEl.classList.add('hidden');
       try {
         let gifs = [];
-        const localRes = await fetch(`/api/redgifs/search?q=${encodeURIComponent(queryText)}`).catch(() => null);
+        const localRes = await fetch(`/api/redgifs/search?q=${encodeURIComponent(queryText || 'trending')}`).catch(() => null);
         if (localRes && localRes.ok) {
           const localData = await localRes.json();
           gifs = (localData.gifs || []).map(g => ({ id: g.id, thumb: g.thumb, mp4: g.mp4 }));
+        } else if (localRes && localRes.status >= 500) {
+          statusEl.textContent = `Сервер RedGIFs временно недоступен (${localRes.status}). Попробуйте ещё раз.`;
+          return;
         } else {
           const authRes = await fetch('https://api.redgifs.com/v2/auth/temporary');
           if (!authRes.ok) throw new Error('Auth error');
           const authData = await authRes.json();
           const token = authData.token;
-          const qParam = queryText || 'sensual';
+          const qParam = queryText || 'trending';
           const searchRes = await fetch(`https://api.redgifs.com/v2/gifs/search?search_text=${encodeURIComponent(qParam)}&count=6`, {
             headers: { Authorization: `Bearer ${token}` }
           });
